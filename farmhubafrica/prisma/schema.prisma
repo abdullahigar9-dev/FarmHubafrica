@@ -1,0 +1,341 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  FARM_OWNER
+  MANAGER
+  WORKER
+  VETERINARIAN
+}
+
+enum GoatStatus {
+  ACTIVE
+  IN_TREATMENT
+  PREGNANT
+  SOLD
+  DECEASED
+  ARCHIVED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+enum TransactionType {
+  PURCHASE
+  SALE
+  EXPENSE
+  INCOME
+}
+
+model User {
+  id              String           @id @default(cuid())
+  name            String
+  email           String           @unique
+  passwordHash    String?
+  role            Role             @default(FARM_OWNER)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  farms           Farm[]
+  memberships     FarmMember[]
+  notifications   Notification[]
+  aiConversations AIConversation[]
+  reports         Report[]
+  transactions    FinancialTransaction[]
+}
+
+model Farm {
+  id               String               @id @default(cuid())
+  name             String
+  location         String
+  description      String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  ownerId          String
+  owner            User                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  members          FarmMember[]
+  goats            Goat[]
+  healthRecords    GoatHealthRecord[]
+  vaccinations     Vaccination[]
+  breedingRecords  BreedingRecord[]
+  pregnancies      Pregnancy[]
+  birthRecords     BirthRecord[]
+  feedingRecords   FeedingRecord[]
+  transactions     FinancialTransaction[]
+  inventoryItems   InventoryItem[]
+  workers          Worker[]
+  notifications    Notification[]
+  reports          Report[]
+  aiConversations  AIConversation[]
+  waitlistEntries  WaitlistEntry[]
+
+  @@index([ownerId])
+}
+
+model FarmMember {
+  id        String   @id @default(cuid())
+  farmId    String
+  userId    String
+  role      Role     @default(WORKER)
+  farm      Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([farmId, userId])
+  @@index([farmId])
+  @@index([userId])
+}
+
+model WaitlistEntry {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  farmId    String?
+  farm      Farm?    @relation(fields: [farmId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@index([email])
+}
+
+model Goat {
+  id               String               @id @default(cuid())
+  tagNumber        String               @unique
+  name             String
+  breed            String
+  gender           Gender
+  birthDate        DateTime?
+  weight           Float?
+  color            String?
+  status           GoatStatus           @default(ACTIVE)
+  fatherId         String?
+  motherId         String?
+  farmLocation     String?
+  photoUrl         String?
+  purchaseDetails  String?
+  saleDetails      String?
+  notes            String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  farmId           String
+  farm             Farm                 @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  father           Goat?                @relation("FatherGoats", fields: [fatherId], references: [id])
+  mother           Goat?                @relation("MotherGoats", fields: [motherId], references: [id])
+  children         Goat[]               @relation("FatherGoats")
+  motherChildren   Goat[]               @relation("MotherGoats")
+  healthRecords    GoatHealthRecord[]
+  vaccinations     Vaccination[]
+  breedingRecords  BreedingRecord[]
+  pregnancies      Pregnancy[]
+  birthRecords     BirthRecord[]
+  feedingRecords   FeedingRecord[]
+  weightHistory    WeightHistory[]
+  transactions     FinancialTransaction[]
+
+  @@index([farmId])
+  @@index([status])
+  @@index([breed])
+  @@index([tagNumber])
+}
+
+model GoatHealthRecord {
+  id           String   @id @default(cuid())
+  goatId       String
+  farmId       String
+  title        String
+  description  String
+  severity     String   @default("MEDIUM")
+  recordedAt   DateTime @default(now())
+  goat         Goat     @relation(fields: [goatId], references: [id], onDelete: Cascade)
+  farm         Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@index([goatId])
+  @@index([farmId])
+}
+
+model Vaccination {
+  id           String   @id @default(cuid())
+  goatId       String
+  farmId       String
+  vaccineName  String
+  notes        String?
+  administeredAt DateTime @default(now())
+  nextDueAt    DateTime?
+  goat         Goat     @relation(fields: [goatId], references: [id], onDelete: Cascade)
+  farm         Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@index([goatId])
+  @@index([farmId])
+  @@index([nextDueAt])
+}
+
+model BreedingRecord {
+  id           String   @id @default(cuid())
+  goatId       String
+  farmId       String
+  mateName     String?
+  breedingDate DateTime @default(now())
+  outcome      String?
+  notes        String?
+  goat         Goat     @relation(fields: [goatId], references: [id], onDelete: Cascade)
+  farm         Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@index([goatId])
+  @@index([farmId])
+}
+
+model Pregnancy {
+  id           String   @id @default(cuid())
+  goatId       String
+  farmId       String
+  expectedDate DateTime?
+  confirmedAt  DateTime @default(now())
+  status       String   @default("ACTIVE")
+  notes        String?
+  goat         Goat     @relation(fields: [goatId], references: [id], onDelete: Cascade)
+  farm         Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@index([goatId])
+  @@index([farmId])
+}
+
+model BirthRecord {
+  id           String   @id @default(cuid())
+  goatId       String
+  farmId       String
+  birthDate    DateTime @default(now())
+  kidsCount    Int      @default(1)
+  notes        String?
+  goat         Goat     @relation(fields: [goatId], references: [id], onDelete: Cascade)
+  farm         Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@index([goatId])
+  @@index([farmId])
+}
+
+model FeedingRecord {
+  id           String   @id @default(cuid())
+  goatId       String
+  farmId       String
+  feedType     String
+  quantity     Float
+  recordedAt   DateTime @default(now())
+  notes        String?
+  goat         Goat     @relation(fields: [goatId], references: [id], onDelete: Cascade)
+  farm         Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@index([goatId])
+  @@index([farmId])
+  @@index([recordedAt])
+}
+
+model WeightHistory {
+  id           String   @id @default(cuid())
+  goatId       String
+  weight       Float
+  recordedAt   DateTime @default(now())
+  notes        String?
+  goat         Goat     @relation(fields: [goatId], references: [id], onDelete: Cascade)
+
+  @@index([goatId])
+  @@index([recordedAt])
+}
+
+model FinancialTransaction {
+  id           String           @id @default(cuid())
+  farmId       String
+  goatId       String?
+  userId       String?
+  description  String
+  amount       Float
+  type         TransactionType
+  createdAt    DateTime         @default(now())
+  farm         Farm             @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  goat         Goat?            @relation(fields: [goatId], references: [id])
+  user         User?            @relation(fields: [userId], references: [id])
+
+  @@index([farmId])
+  @@index([type])
+  @@index([createdAt])
+}
+
+model InventoryItem {
+  id           String   @id @default(cuid())
+  farmId       String
+  name         String
+  category     String
+  quantity     Int      @default(0)
+  unitCost     Float?
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  farm         Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@index([farmId])
+  @@index([category])
+}
+
+model Worker {
+  id           String   @id @default(cuid())
+  farmId       String
+  name         String
+  role         String
+  phone        String?
+  email        String?
+  createdAt    DateTime @default(now())
+  farm         Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+
+  @@index([farmId])
+}
+
+model Notification {
+  id           String   @id @default(cuid())
+  farmId       String
+  userId       String?
+  title        String
+  message      String
+  isRead       Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  farm         Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  user         User?    @relation(fields: [userId], references: [id])
+
+  @@index([farmId])
+  @@index([userId])
+  @@index([isRead])
+}
+
+model Report {
+  id           String   @id @default(cuid())
+  farmId       String
+  userId       String?
+  title        String
+  content      String
+  createdAt    DateTime @default(now())
+  farm         Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  user         User?    @relation(fields: [userId], references: [id])
+
+  @@index([farmId])
+  @@index([createdAt])
+}
+
+model AIConversation {
+  id           String   @id @default(cuid())
+  farmId       String
+  userId       String?
+  title        String
+  messages     String   @db.Text
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  farm         Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  user         User?    @relation(fields: [userId], references: [id])
+
+  @@index([farmId])
+  @@index([updatedAt])
+}
